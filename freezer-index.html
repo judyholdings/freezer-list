@@ -1,0 +1,924 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>冷凍庫清單</title>
+    <style>
+      * { box-sizing: border-box; }
+      :root {
+        --bg: #0b1220;
+        --surface: #141f33;
+        --surface-2: #1a2942;
+        --text: #eef4fb;
+        --dim: #93a7c4;
+        --border: #26374f;
+        --accent: #5b9dff;
+        --on-accent: #06121f;
+        --yellow: #ffd93b;
+        --orange: #ff6b35;
+      }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: "PingFang TC", "PingFang SC", "Microsoft JhengHei",
+          "Noto Sans TC", system-ui, sans-serif;
+        font-size: 18px;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      button, select, input { font: inherit; }
+      button { cursor: pointer; border: 0; min-height: 44px; }
+      button:disabled { opacity: .5; cursor: default; }
+      .wrap { max-width: 672px; margin: 0 auto; padding: 0 16px 32px; }
+
+      .title-row {
+        display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+        padding: 18px 0 4px;
+      }
+      h1 { font-size: 28px; margin: 0; flex: 1 1 auto; }
+      .tool-btn {
+        background: var(--surface); color: var(--accent);
+        border-radius: 999px; padding: 8px 12px; font-weight: 700; font-size: 15px;
+        white-space: nowrap;
+      }
+      .sync-line { color: var(--dim); font-size: 15px; margin: 2px 0 10px; }
+      .sync-line .ok { color: var(--accent); }
+
+      .tabs-bar {
+        position: sticky; top: 0; z-index: 10;
+        background: rgba(11, 18, 32, .96); backdrop-filter: blur(6px);
+        padding: 10px 0;
+      }
+      .tabs { display: flex; gap: 8px; }
+      .tab {
+        flex: 1; border-radius: 999px; padding: 8px 4px;
+        background: var(--surface); color: var(--dim);
+        font-size: 18px; font-weight: 700; white-space: nowrap;
+      }
+      .tab .n { font-size: 14px; font-weight: 600; margin-left: 4px; font-variant-numeric: tabular-nums; }
+      .tab[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+
+      .layers { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
+      .layer-btn {
+        border-radius: 999px; padding: 8px 16px;
+        background: var(--surface); color: var(--dim);
+        font-size: 18px; font-weight: 700; white-space: nowrap;
+      }
+      .layer-btn .n { font-size: 14px; font-weight: 600; margin-left: 4px; font-variant-numeric: tabular-nums; }
+      .layer-btn[aria-pressed="true"] { background: var(--yellow); color: #241a00; }
+
+      .card { background: var(--surface); border-radius: 16px; padding: 16px; }
+      .add-form { margin-bottom: 16px; }
+      .row { display: flex; gap: 8px; }
+      input[type="text"], input[type="search"], select {
+        background: var(--surface-2); color: var(--text);
+        border: 0; border-radius: 12px; padding: 10px 12px; min-height: 48px;
+      }
+      input::placeholder { color: var(--dim); }
+      .grow { flex: 1; min-width: 0; }
+      .primary {
+        background: var(--accent); color: var(--on-accent);
+        border-radius: 12px; padding: 10px 20px; font-weight: 700; font-size: 18px;
+        flex-shrink: 0;
+      }
+      .picker { display: flex; gap: 8px; margin-top: 12px; }
+      .picker button {
+        flex: 1; border-radius: 12px; padding: 8px 4px;
+        background: var(--surface-2); color: var(--dim);
+        font-size: 16px; font-weight: 700; white-space: nowrap;
+      }
+      .picker button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+      .hint { color: var(--dim); font-size: 16px; margin: 12px 0 0; }
+      .hint b { color: var(--yellow); }
+      .remain-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+      .remain-row .lab { color: var(--dim); font-size: 16px; flex-shrink: 0; }
+      .remain-row button {
+        flex: 1; border-radius: 12px; padding: 6px 2px;
+        background: var(--surface-2); color: var(--dim);
+        font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums;
+      }
+      .remain-row button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+      .note-input { width: 100%; margin-top: 12px; font-size: 16px; }
+      .field-error { color: var(--orange); font-weight: 700; margin: 8px 0 0; font-size: 16px; }
+
+      .search-row { display: flex; gap: 8px; }
+      .search-row select { font-size: 16px; flex-shrink: 0; }
+      .meta-row {
+        display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+        margin-top: 12px; font-size: 16px; color: var(--dim);
+      }
+      .chip {
+        border-radius: 999px; padding: 6px 14px; min-height: 40px;
+        background: var(--surface); color: var(--dim); font-weight: 700; font-size: 16px;
+      }
+      .chip.low { color: var(--orange); }
+      .chip.low[aria-pressed="true"], .chip.confirm { background: var(--orange); color: #1a0d05; }
+      .notice { color: var(--yellow); font-weight: 700; font-size: 16px; margin: 12px 0 0; }
+      .error-box {
+        background: #2a1a12; border: 1px solid var(--orange);
+        border-radius: 16px; padding: 16px; margin-top: 12px; font-size: 17px;
+      }
+      .error-box p { margin: 0 0 10px; }
+      .error-box button {
+        background: var(--orange); color: #1a0d05; border-radius: 999px;
+        padding: 8px 20px; font-weight: 700;
+      }
+      .empty, .loading { text-align: center; color: var(--dim); padding: 40px 8px; line-height: 1.6; }
+
+      ul.items { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 12px; }
+      li.item { scroll-margin-top: 84px; }
+      li.item.finished { opacity: .6; }
+      li.item.highlight { box-shadow: 0 0 0 2px var(--yellow); }
+      .item-head { display: flex; align-items: flex-start; gap: 12px; }
+      .item-main { flex: 1; min-width: 0; }
+      .item-name { font-size: 20px; font-weight: 700; line-height: 1.35; margin: 0; overflow-wrap: anywhere; }
+      .tag {
+        display: inline-block; white-space: nowrap; vertical-align: middle;
+        background: var(--surface-2); border-radius: 999px;
+        padding: 2px 10px; margin-left: 8px; font-size: 14px; font-weight: 700;
+      }
+      .tag.layer { color: var(--yellow); }
+      .tag.freezer { color: var(--accent); font-weight: 600; }
+      .item-sub { color: var(--dim); font-size: 15px; margin: 3px 0 0; overflow-wrap: anywhere; }
+      .item-sub .low { color: var(--orange); font-weight: 700; }
+      .big-pct {
+        flex-shrink: 0; font-size: 36px; font-weight: 800; line-height: 1;
+        font-variant-numeric: tabular-nums; margin: 0;
+      }
+      .big-pct .sign { font-size: 20px; }
+      .edit-btn {
+        flex-shrink: 0; background: var(--surface-2); color: var(--dim);
+        border-radius: 12px; padding: 6px 14px; font-size: 16px; font-weight: 700;
+        min-height: 40px;
+      }
+      input[type="range"].frost {
+        -webkit-appearance: none; appearance: none;
+        width: 100%; height: 14px; border-radius: 999px;
+        outline: none; cursor: pointer; margin: 14px 0 0; display: block;
+      }
+      input[type="range"].frost::-webkit-slider-thumb {
+        -webkit-appearance: none; appearance: none;
+        width: 32px; height: 32px; border-radius: 50%;
+        background: #eef4fb; border: 3px solid var(--accent);
+        box-shadow: 0 2px 8px rgba(0,0,0,.55);
+      }
+      input[type="range"].frost::-moz-range-thumb {
+        width: 26px; height: 26px; border-radius: 50%;
+        background: #eef4fb; border: 3px solid var(--accent);
+        box-shadow: 0 2px 8px rgba(0,0,0,.55);
+      }
+      .pct-btns { display: flex; gap: 8px; margin-top: 10px; }
+      .pct-btns button {
+        flex: 1; border-radius: 10px; padding: 6px 2px; min-height: 42px;
+        background: var(--surface-2); color: var(--dim);
+        font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums;
+      }
+      .pct-btns button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+
+      .edit-box { margin-top: 16px; border-top: 1px solid var(--border); padding-top: 16px; }
+      .edit-box input[type="text"] { width: 100%; font-size: 18px; }
+      .layer-pick-lab { color: var(--dim); font-size: 16px; margin: 14px 0 0; }
+      .layer-pick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+      .layer-pick button {
+        border-radius: 12px; padding: 8px 18px; white-space: nowrap;
+        background: var(--surface-2); color: var(--dim);
+        font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums;
+      }
+      .layer-pick button[aria-pressed="true"] { background: var(--yellow); color: #241a00; }
+      .edit-actions { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+      .edit-actions .primary { flex: 1; }
+      .ghost {
+        background: var(--surface-2); color: var(--dim);
+        border-radius: 12px; padding: 10px 18px; font-size: 18px; font-weight: 700;
+      }
+      .danger-btn {
+        background: var(--surface-2); color: var(--orange);
+        border-radius: 12px; padding: 10px 18px; font-size: 18px; font-weight: 700;
+      }
+      .danger-btn.confirm { background: var(--orange); color: #1a0d05; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="title-row">
+        <h1>冷凍庫清單</h1>
+        <button type="button" class="tool-btn" id="copyBtn">複製連結</button>
+        <button type="button" class="tool-btn" id="refreshBtn">重新整理</button>
+      </div>
+      <p class="sync-line" id="syncLine">載入中…</p>
+
+      <div class="tabs-bar">
+        <nav class="tabs" id="tabs" aria-label="冷凍庫"></nav>
+      </div>
+
+      <nav class="layers" id="layers" aria-label="層數"></nav>
+
+      <form class="card add-form" id="addForm" aria-label="加入食物">
+        <div class="row">
+          <input type="text" id="addName" class="grow" aria-label="食物名稱"
+                 placeholder="食物名稱，如：水餃" autocomplete="off" />
+          <button type="submit" class="primary" id="addBtn">加入</button>
+        </div>
+        <p class="field-error" id="addError" role="alert" hidden></p>
+        <div class="picker" id="addFreezer" role="group" aria-label="放進冷凍庫"></div>
+        <p class="hint" id="addHint"></p>
+        <div class="remain-row" id="addPercent" role="group" aria-label="剩下多少"></div>
+        <input type="text" id="addNote" class="note-input" aria-label="備註（可不填）"
+               placeholder="備註（可不填，如：黃紅色包裝、2 包）" autocomplete="off" />
+      </form>
+
+      <div class="search-row">
+        <input type="search" id="search" class="grow" aria-label="搜尋食物"
+               placeholder="搜尋食物…" autocomplete="off" />
+        <select id="sort" aria-label="排序方式">
+          <option value="low">%低到高</option>
+          <option value="layer">依層數</option>
+          <option value="name">名稱</option>
+        </select>
+      </div>
+
+      <div class="meta-row" id="metaRow"></div>
+      <p class="notice" id="notice" role="status" hidden></p>
+      <div class="error-box" id="errorBox" hidden>
+        <p id="errorText"></p>
+        <button type="button" id="retryBtn">重試</button>
+      </div>
+
+      <div id="listArea"></div>
+    </div>
+
+    <script>
+      "use strict";
+      var KV_URL = [
+        "https://kvdb", ".io/NCnz", "BPmrdewEP", "ybLrYJzAr",
+        "/freezer-", "82181617", "e614a084", "1f51"
+      ].join("");
+
+      var FREEZERS = [
+        { key: "big", label: "大冷凍", short: "大冷凍" },
+        { key: "left", label: "左邊", short: "左" },
+        { key: "right", label: "右邊", short: "右" }
+      ];
+      var MAX_LAYER_PICK = 6;
+
+      var state = {
+        items: null,          // null = 尚未載入成功
+        updatedAt: null,
+        tab: "all",
+        layerFilter: "all",   // "all" | "none" | number
+        search: "",
+        sort: "low",
+        onlyLow: false,
+        confirmClear: false,
+        loadFailed: false,
+        editingId: null,
+        editDraft: null,
+        confirmDeleteId: null,
+        highlightId: null,
+        busy: false
+      };
+      var addState = { freezer: "big", percent: 100 };
+      var lastFailed = null;  // 重試用的函式
+      var chain = Promise.resolve();
+
+      function $(id) { return document.getElementById(id); }
+      function esc(s) {
+        return String(s == null ? "" : s)
+          .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+      }
+      function freezerLabel(key) {
+        for (var i = 0; i < FREEZERS.length; i++)
+          if (FREEZERS[i].key === key) return FREEZERS[i].label;
+        return key;
+      }
+      function percentColor(p) {
+        if (p === 0) return "#7d8ea8";
+        if (p <= 25) return "#ff6b35";
+        if (p <= 50) return "#ffd93b";
+        return "#5b9dff";
+      }
+      function fmtTime(iso) {
+        if (!iso) return "";
+        var d = new Date(iso);
+        if (isNaN(d)) return "";
+        var hh = ("0" + d.getHours()).slice(-2);
+        var mm = ("0" + d.getMinutes()).slice(-2);
+        return (d.getMonth() + 1) + "/" + d.getDate() + " " + hh + ":" + mm;
+      }
+      function setNotice(msg) {
+        var el = $("notice");
+        el.textContent = msg || "";
+        el.hidden = !msg;
+      }
+      function setError(msg, retryFn) {
+        $("errorText").textContent = msg;
+        $("errorBox").hidden = false;
+        lastFailed = retryFn || null;
+        $("retryBtn").hidden = !retryFn;
+      }
+      function clearError() {
+        $("errorBox").hidden = true;
+        lastFailed = null;
+      }
+      function setSyncLine() {
+        var el = $("syncLine");
+        if (state.busy) { el.textContent = "同步中…"; return; }
+        if (state.items === null) {
+          el.textContent = state.loadFailed ? "載入失敗" : "載入中…";
+          return;
+        }
+        el.innerHTML = "家人改的也會同步到這裡 · 最後同步 " +
+          '<span class="ok">' + esc(fmtTime(state.updatedAt)) + "</span>";
+      }
+
+      // ---------- 雲端讀寫 ----------
+      function fetchCloud() {
+        return fetch(KV_URL, {
+          cache: "no-store",
+          headers: { "Cache-Control": "no-cache" }
+        }).then(function (res) {
+          if (!res.ok) throw new Error("讀取失敗（" + res.status + "）");
+          return res.text();
+        }).then(function (text) {
+          var data = JSON.parse(text);
+          if (!data || !Array.isArray(data.items))
+            throw new Error("雲端資料格式不對");
+          data.items = data.items.map(function (i) {
+            return {
+              id: Number(i.id),
+              name: String(i.name || ""),
+              freezer: (i.freezer === "left" || i.freezer === "right") ? i.freezer : "big",
+              layer: (i.layer == null ? null : Number(i.layer)),
+              note: String(i.note || ""),
+              percent: Math.max(0, Math.min(100, Number(i.percent) || 0))
+            };
+          });
+          return data;
+        });
+      }
+      function putCloud(items, updatedAt) {
+        var body = JSON.stringify({ v: 1, updatedAt: updatedAt, items: items });
+        return fetch(KV_URL, {
+          method: "PUT",
+          headers: { "Content-Type": "text/plain;charset=UTF-8" },
+          body: body
+        }).then(function (res) {
+          if (!res.ok) throw new Error("儲存失敗（" + res.status + "）");
+        });
+      }
+
+      var firstLoadDone = false;
+      function load() {
+        state.busy = true; setSyncLine();
+        return fetchCloud().then(function (data) {
+          state.loadFailed = false;
+          state.items = data.items;
+          state.updatedAt = data.updatedAt || null;
+          clearError();
+          render();
+          if (!firstLoadDone) {
+            firstLoadDone = true;
+            // 把同一份寫回去刷新雲端保存期限（不改 updatedAt）
+            putCloud(data.items, data.updatedAt).catch(function () {});
+          }
+        }).catch(function (err) {
+          state.loadFailed = true;
+          if (state.items === null) render();
+          setError("清單載入失敗，請檢查網路後重試。" +
+            (err && err.message ? "（" + err.message + "）" : ""), load);
+        }).then(function () {
+          state.busy = false; setSyncLine();
+        });
+      }
+
+      // 所有異動：先 GET 最新 → 套用 → PUT 整份。排隊執行避免互相覆蓋。
+      // apply(items) 回傳 { items, result } 或直接改 items 陣列後回傳 result 物件。
+      function mutate(apply, onSuccess) {
+        var run = function () {
+          state.busy = true; setSyncLine();
+          return fetchCloud().then(function (data) {
+            var out = apply(data.items.slice()) || {};
+            var items = out.items || data.items;
+            var now = new Date().toISOString();
+            return putCloud(items, now).then(function () {
+              state.items = items;
+              state.updatedAt = now;
+              clearError();
+              render();
+              if (onSuccess) onSuccess(out.result);
+            });
+          }).catch(function (err) {
+            setError("同步失敗，這次修改還沒存好，請重試。" +
+              (err && err.message ? "（" + err.message + "）" : ""),
+              function () { return mutate(apply, onSuccess); });
+            render();
+          }).then(function () {
+            state.busy = false; setSyncLine();
+          });
+        };
+        chain = chain.then(run, run);
+        return chain;
+      }
+
+      // ---------- 篩選 / 排序 ----------
+      function counts() {
+        var c = { all: 0, big: 0, left: 0, right: 0 };
+        (state.items || []).forEach(function (i) { c.all++; c[i.freezer]++; });
+        return c;
+      }
+      function layerCounts() {
+        var byLayer = {}, none = 0, total = 0;
+        (state.items || []).forEach(function (i) {
+          if (state.tab !== "all" && i.freezer !== state.tab) return;
+          total++;
+          if (i.layer == null) none++;
+          else byLayer[i.layer] = (byLayer[i.layer] || 0) + 1;
+        });
+        var layers = Object.keys(byLayer).map(Number).sort(function (a, b) { return a - b; })
+          .map(function (l) { return { layer: l, count: byLayer[l] }; });
+        return { total: total, none: none, layers: layers };
+      }
+      function visibleItems() {
+        var q = state.search.trim().toLowerCase();
+        var list = (state.items || []).filter(function (i) {
+          if (state.tab !== "all" && i.freezer !== state.tab) return false;
+          if (state.layerFilter === "none" && i.layer != null) return false;
+          if (typeof state.layerFilter === "number" && i.layer !== state.layerFilter) return false;
+          if (state.onlyLow && !(i.percent > 0 && i.percent <= 25)) return false;
+          if (q) {
+            var hay = (i.name + " " + i.note + " " +
+              (i.layer != null ? "第" + i.layer + "層" : "")).toLowerCase();
+            if (hay.indexOf(q) === -1) return false;
+          }
+          return true;
+        });
+        if (state.sort === "low") {
+          list.sort(function (a, b) {
+            var ka = a.percent === 0 ? 101 : a.percent;
+            var kb = b.percent === 0 ? 101 : b.percent;
+            return ka - kb || b.id - a.id;
+          });
+        } else if (state.sort === "layer") {
+          list.sort(function (a, b) {
+            return ((a.layer == null ? 99 : a.layer) - (b.layer == null ? 99 : b.layer)) ||
+              a.name.localeCompare(b.name, "zh-Hant");
+          });
+        } else {
+          list.sort(function (a, b) { return b.id - a.id; });
+        }
+        return list;
+      }
+
+      // ---------- 畫面 ----------
+      function render() {
+        captureEditDraft();
+        renderTabs();
+        renderLayers();
+        renderAddForm();
+        renderMeta();
+        renderList();
+        setSyncLine();
+      }
+
+      function renderTabs() {
+        var c = counts();
+        var tabs = [{ key: "all", label: "全部" }].concat(
+          FREEZERS.map(function (f) { return { key: f.key, label: f.short }; }));
+        $("tabs").innerHTML = tabs.map(function (t) {
+          return '<button type="button" class="tab" data-tab="' + t.key + '"' +
+            ' aria-pressed="' + (state.tab === t.key) + '">' + t.label +
+            '<span class="n">' + c[t.key] + "</span></button>";
+        }).join("");
+      }
+
+      function renderLayers() {
+        var lc = layerCounts();
+        var btns = [{ key: "all", label: "全部層數", count: lc.total }]
+          .concat(lc.layers.map(function (x) {
+            return { key: String(x.layer), label: "第" + x.layer + "層", count: x.count };
+          }));
+        if (lc.none > 0)
+          btns.push({ key: "none", label: "未分層", count: lc.none });
+        $("layers").innerHTML = btns.map(function (b) {
+          var pressed = String(state.layerFilter) === b.key;
+          return '<button type="button" class="layer-btn" data-layer="' + b.key + '"' +
+            ' aria-pressed="' + pressed + '">' + b.label +
+            '<span class="n">' + b.count + "</span></button>";
+        }).join("");
+      }
+
+      function renderAddForm() {
+        $("addFreezer").innerHTML = FREEZERS.map(function (f) {
+          return '<button type="button" data-add-freezer="' + f.key + '"' +
+            ' aria-label="放進' + f.label + '"' +
+            ' aria-pressed="' + (addState.freezer === f.key) + '">' + f.label + "</button>";
+        }).join("");
+        var layer = typeof state.layerFilter === "number" ? state.layerFilter : null;
+        var hasLayers = layerCounts().layers.length > 0;
+        $("addHint").innerHTML = layer != null
+          ? "將加入<b>第" + layer + "層</b>（跟著上方選的層）"
+          : hasLayers
+            ? "將加入未分層（先在上方選第幾層，就會加入那一層）"
+            : "將加入未分層";
+        $("addPercent").innerHTML = '<span class="lab">剩下</span>' +
+          [100, 75, 50, 25].map(function (p) {
+            return '<button type="button" data-add-percent="' + p + '"' +
+              ' aria-label="剩下 ' + p + '%"' +
+              ' aria-pressed="' + (addState.percent === p) + '">' + p + "%</button>";
+          }).join("");
+      }
+
+      function renderMeta() {
+        var items = state.items || [];
+        var vis = visibleItems();
+        var low = items.filter(function (i) { return i.percent > 0 && i.percent <= 25; }).length;
+        var finished = items.filter(function (i) { return i.percent === 0; }).length;
+        var html = "<span>" + (vis.length === items.length
+          ? "共 " + items.length + " 項"
+          : "顯示 " + vis.length + " / 共 " + items.length + " 項") + "</span>";
+        if (low > 0) {
+          html += '<button type="button" class="chip low" id="onlyLowBtn"' +
+            ' aria-pressed="' + state.onlyLow + '">快吃完 ' + low + " 項" +
+            (state.onlyLow ? "（只看這些）" : "") + "</button>";
+        }
+        if (finished > 0) {
+          html += state.confirmClear
+            ? '<button type="button" class="chip confirm" id="clearBtn">確定清除 ' +
+              finished + " 項已吃完？</button>"
+            : '<button type="button" class="chip" id="clearBtn">清除已吃完 ' +
+              finished + " 項</button>";
+        }
+        $("metaRow").innerHTML = html;
+      }
+
+      function captureEditDraft() {
+        if (state.editingId == null) return;
+        var nameEl = $("editName"), noteEl = $("editNote");
+        if (!nameEl) return;
+        state.editDraft = {
+          id: state.editingId,
+          name: nameEl.value,
+          note: noteEl ? noteEl.value : "",
+          freezer: state.editDraft ? state.editDraft.freezer : null,
+          layer: state.editDraft ? state.editDraft.layer : undefined
+        };
+      }
+
+      function itemHtml(item) {
+        var color = percentColor(item.percent);
+        var finished = item.percent === 0;
+        var sub = [];
+        if (item.note) sub.push(esc(item.note));
+        if (finished) sub.push("已吃完");
+        else if (item.percent <= 25) sub.push('<span class="low">快吃完了</span>');
+        var html =
+          '<li class="card item' + (finished ? " finished" : "") +
+            (item.id === state.highlightId ? " highlight" : "") +
+            '" id="item-' + item.id + '">' +
+          '<div class="item-head"><div class="item-main">' +
+            '<p class="item-name">' + esc(item.name) +
+            (item.layer != null
+              ? '<span class="tag layer">第' + item.layer + "層</span>" : "") +
+            (state.tab === "all"
+              ? '<span class="tag freezer">' + esc(freezerLabel(item.freezer)) + "</span>" : "") +
+            "</p>" +
+            (sub.length ? '<p class="item-sub">' + sub.join(" · ") + "</p>" : "") +
+          "</div>" +
+          '<p class="big-pct" data-pct style="color:' + color + '">' + item.percent +
+            '<span class="sign">%</span></p>' +
+          '<button type="button" class="edit-btn" data-edit="' + item.id + '"' +
+            ' aria-label="編輯 ' + esc(item.name) + '"' +
+            ' aria-expanded="' + (state.editingId === item.id) + '">編輯</button>' +
+          "</div>" +
+          '<input type="range" class="frost" min="0" max="100" step="5" value="' +
+            item.percent + '" data-slider="' + item.id + '"' +
+            ' aria-label="' + esc(item.name) + ' 剩下的百分比"' +
+            ' style="background:linear-gradient(to right,' + color + " " + item.percent +
+            "%,#26374f " + item.percent + '%)" />' +
+          '<div class="pct-btns">' +
+            [0, 25, 50, 75, 100].map(function (p) {
+              return '<button type="button" data-setpct="' + item.id + ":" + p + '"' +
+                ' aria-label="' + esc(item.name) + " 剩 " + p + '%"' +
+                ' aria-pressed="' + (item.percent === p) + '">' + p + "%</button>";
+            }).join("") +
+          "</div>";
+        if (state.editingId === item.id) html += editHtml(item);
+        return html + "</li>";
+      }
+
+      function editHtml(item) {
+        var d = (state.editDraft && state.editDraft.id === item.id)
+          ? state.editDraft
+          : { name: item.name, note: item.note, freezer: item.freezer, layer: item.layer };
+        var layerOpts = [{ layer: null, label: "未分層" }];
+        for (var i = 1; i <= MAX_LAYER_PICK; i++)
+          layerOpts.push({ layer: i, label: "第" + i + "層" });
+        if (d.layer != null && d.layer > MAX_LAYER_PICK)
+          layerOpts.push({ layer: d.layer, label: "第" + d.layer + "層" });
+        return '<div class="edit-box">' +
+          '<input type="text" id="editName" aria-label="編輯食物名稱" value="' +
+            esc(d.name) + '" autocomplete="off" />' +
+          '<p class="field-error" id="editError" role="alert" hidden></p>' +
+          '<div class="picker" role="group" aria-label="移到冷凍庫">' +
+            FREEZERS.map(function (f) {
+              return '<button type="button" data-edit-freezer="' + f.key + '"' +
+                ' aria-label="移到' + f.label + '"' +
+                ' aria-pressed="' + (d.freezer === f.key) + '">' + f.label + "</button>";
+            }).join("") +
+          "</div>" +
+          '<p class="layer-pick-lab">層數</p>' +
+          '<div class="layer-pick" role="group" aria-label="移到層數">' +
+            layerOpts.map(function (o) {
+              return '<button type="button" data-edit-layer="' +
+                (o.layer == null ? "none" : o.layer) + '"' +
+                ' aria-label="移到' + o.label + '"' +
+                ' aria-pressed="' + (d.layer === o.layer) + '">' + o.label + "</button>";
+            }).join("") +
+          "</div>" +
+          '<input type="text" id="editNote" class="note-input" aria-label="編輯備註"' +
+            ' placeholder="備註（可不填，如：黃紅色包裝）" value="' + esc(d.note) +
+            '" autocomplete="off" />' +
+          '<div class="edit-actions">' +
+            '<button type="button" class="primary" data-save="' + item.id + '">儲存</button>' +
+            '<button type="button" class="ghost" data-cancel-edit>取消</button>' +
+            (state.confirmDeleteId === item.id
+              ? '<button type="button" class="danger-btn confirm" data-delete="' +
+                item.id + '">確定刪除？</button>'
+              : '<button type="button" class="danger-btn" data-ask-delete="' + item.id +
+                '" aria-label="刪除 ' + esc(item.name) + '">刪除</button>') +
+          "</div></div>";
+      }
+
+      function renderList() {
+        var area = $("listArea");
+        if (state.items === null) {
+          area.innerHTML = state.loadFailed
+            ? '<p class="empty">清單還沒載入成功，按上面的「重試」再試一次。</p>'
+            : '<p class="loading">載入中…</p>';
+          return;
+        }
+        var vis = visibleItems();
+        if (vis.length === 0) {
+          area.innerHTML = '<p class="empty">' + (state.items.length === 0
+            ? "清單還是空的。用上面的欄位把食物加進來。"
+            : "這裡沒有符合的食物。") + "</p>";
+          return;
+        }
+        area.innerHTML = '<ul class="items">' + vis.map(itemHtml).join("") + "</ul>";
+      }
+
+      // ---------- 操作 ----------
+      function setPercent(id, percent) {
+        mutate(function (items) {
+          items.forEach(function (i) { if (i.id === id) i.percent = percent; });
+          return { items: items };
+        });
+      }
+
+      function revealItem(item) {
+        state.search = ""; $("search").value = "";
+        state.onlyLow = false;
+        state.tab = item.freezer;
+        state.layerFilter = item.layer != null ? item.layer : "none";
+        state.highlightId = item.id;
+        render();
+        var el = $("item-" + item.id);
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+        setTimeout(function () {
+          if (state.highlightId === item.id) {
+            state.highlightId = null;
+            var el2 = $("item-" + item.id);
+            if (el2) el2.classList.remove("highlight");
+          }
+        }, 5000);
+      }
+
+      // 分頁 / 層數（事件委派，render 後不用重綁）
+      document.addEventListener("click", function (e) {
+        var t = e.target.closest("button");
+        if (!t) return;
+
+        if (t.dataset.tab) {
+          state.tab = t.dataset.tab;
+          state.layerFilter = "all";
+          state.confirmClear = false;
+          if (state.tab !== "all") addState.freezer = state.tab;
+          render();
+          return;
+        }
+        if (t.dataset.layer !== undefined && t.classList.contains("layer-btn")) {
+          state.layerFilter = t.dataset.layer === "all" ? "all"
+            : t.dataset.layer === "none" ? "none" : Number(t.dataset.layer);
+          render();
+          return;
+        }
+        if (t.dataset.addFreezer) { addState.freezer = t.dataset.addFreezer; renderAddForm(); return; }
+        if (t.dataset.addPercent) { addState.percent = Number(t.dataset.addPercent); renderAddForm(); return; }
+        if (t.id === "onlyLowBtn") { state.onlyLow = !state.onlyLow; render(); return; }
+        if (t.id === "clearBtn") {
+          if (!state.confirmClear) { state.confirmClear = true; renderMeta(); return; }
+          state.confirmClear = false;
+          mutate(function (items) {
+            var kept = items.filter(function (i) { return i.percent !== 0; });
+            return { items: kept, result: items.length - kept.length };
+          }, function (removed) {
+            setNotice("已清除 " + removed + " 項吃完的食物");
+          });
+          return;
+        }
+        if (t.dataset.setpct) {
+          var parts = t.dataset.setpct.split(":");
+          setPercent(Number(parts[0]), Number(parts[1]));
+          return;
+        }
+        if (t.dataset.edit) {
+          var id = Number(t.dataset.edit);
+          if (state.editingId === id) {
+            state.editingId = null; state.editDraft = null; state.confirmDeleteId = null;
+          } else {
+            var item = (state.items || []).filter(function (i) { return i.id === id; })[0];
+            state.editingId = id;
+            state.confirmDeleteId = null;
+            state.editDraft = item
+              ? { id: id, name: item.name, note: item.note, freezer: item.freezer, layer: item.layer }
+              : null;
+          }
+          render();
+          return;
+        }
+        if (t.dataset.editFreezer) {
+          captureEditDraft();
+          if (state.editDraft) state.editDraft.freezer = t.dataset.editFreezer;
+          render();
+          return;
+        }
+        if (t.dataset.editLayer !== undefined) {
+          captureEditDraft();
+          if (state.editDraft)
+            state.editDraft.layer = t.dataset.editLayer === "none" ? null : Number(t.dataset.editLayer);
+          render();
+          return;
+        }
+        if (t.hasAttribute("data-cancel-edit")) {
+          state.editingId = null; state.editDraft = null; state.confirmDeleteId = null;
+          render();
+          return;
+        }
+        if (t.dataset.save) {
+          captureEditDraft();
+          var d = state.editDraft;
+          if (!d || !d.name.trim()) {
+            var err = $("editError");
+            if (err) { err.textContent = "先輸入食物名稱"; err.hidden = false; }
+            return;
+          }
+          var saveId = Number(t.dataset.save);
+          var payload = { name: d.name.trim(), note: d.note.trim(), freezer: d.freezer, layer: d.layer };
+          mutate(function (items) {
+            items.forEach(function (i) {
+              if (i.id === saveId) {
+                i.name = payload.name; i.note = payload.note;
+                i.freezer = payload.freezer; i.layer = payload.layer;
+              }
+            });
+            return { items: items };
+          }, function () {
+            state.editingId = null; state.editDraft = null; state.confirmDeleteId = null;
+            setNotice("已更新「" + payload.name + "」");
+            render();
+          });
+          return;
+        }
+        if (t.dataset.askDelete) {
+          state.confirmDeleteId = Number(t.dataset.askDelete);
+          render();
+          return;
+        }
+        if (t.dataset.delete) {
+          var delId = Number(t.dataset.delete);
+          var delItem = (state.items || []).filter(function (i) { return i.id === delId; })[0];
+          mutate(function (items) {
+            return { items: items.filter(function (i) { return i.id !== delId; }) };
+          }, function () {
+            state.editingId = null; state.editDraft = null; state.confirmDeleteId = null;
+            setNotice("已刪除「" + (delItem ? delItem.name : "") + "」");
+            render();
+          });
+          return;
+        }
+      });
+
+      // 滑桿：拖動時即時顯示，放開才同步
+      document.addEventListener("input", function (e) {
+        var s = e.target;
+        if (!s.dataset || !s.dataset.slider) return;
+        var p = Number(s.value);
+        var color = percentColor(p);
+        s.style.background = "linear-gradient(to right," + color + " " + p +
+          "%,#26374f " + p + "%)";
+        var li = s.closest("li");
+        if (li) {
+          var pct = li.querySelector("[data-pct]");
+          if (pct) {
+            pct.style.color = color;
+            pct.innerHTML = p + '<span class="sign">%</span>';
+          }
+          li.querySelectorAll("[data-setpct]").forEach(function (b) {
+            b.setAttribute("aria-pressed",
+              String(Number(b.dataset.setpct.split(":")[1]) === p));
+          });
+        }
+      });
+      document.addEventListener("change", function (e) {
+        var s = e.target;
+        if (!s.dataset || !s.dataset.slider) return;
+        var id = Number(s.dataset.slider);
+        var p = Number(s.value);
+        var item = (state.items || []).filter(function (i) { return i.id === id; })[0];
+        if (item && item.percent !== p) setPercent(id, p);
+      });
+
+      // 新增
+      $("addForm").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var name = $("addName").value.trim();
+        var note = $("addNote").value.trim();
+        if (!name) {
+          $("addError").textContent = "先輸入食物名稱";
+          $("addError").hidden = false;
+          return;
+        }
+        $("addError").hidden = true;
+        var layer = typeof state.layerFilter === "number" ? state.layerFilter : null;
+        var freezer = addState.freezer;
+        var percent = addState.percent;
+        $("addBtn").disabled = true;
+        mutate(function (items) {
+          var maxId = items.reduce(function (m, i) { return Math.max(m, i.id); }, 0);
+          var item = {
+            id: maxId + 1, name: name, freezer: freezer,
+            layer: layer, note: note, percent: percent
+          };
+          items.push(item);
+          return { items: items, result: item };
+        }, function (item) {
+          $("addName").value = "";
+          $("addNote").value = "";
+          addState.percent = 100;
+          setNotice("已加入「" + item.name + "」" +
+            (item.layer != null ? "（第" + item.layer + "層）" : "") + "，在下方調整 %");
+          revealItem(item);
+        }).then(function () { $("addBtn").disabled = false; });
+      });
+
+      $("search").addEventListener("input", function (e) {
+        state.search = e.target.value;
+        renderMeta();
+        renderList();
+      });
+      $("sort").addEventListener("change", function (e) {
+        state.sort = e.target.value;
+        renderList();
+      });
+      $("refreshBtn").addEventListener("click", function () {
+        setNotice("");
+        load().then(function () {
+          if (state.items !== null && $("errorBox").hidden)
+            setNotice("已重新整理，共 " + state.items.length + " 項");
+        });
+      });
+      $("retryBtn").addEventListener("click", function () {
+        if (lastFailed) { var fn = lastFailed; clearError(); fn(); }
+      });
+      $("copyBtn").addEventListener("click", function () {
+        var url = location.href;
+        var done = function () { setNotice("已複製連結，傳給家人就能一起增加和減少"); };
+        var fallback = function () {
+          var ta = document.createElement("textarea");
+          ta.value = url;
+          ta.style.position = "fixed"; ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          try {
+            if (document.execCommand("copy")) done();
+            else setNotice("複製失敗，請長按網址列複製連結");
+          } catch (err) {
+            setNotice("複製失敗，請長按網址列複製連結");
+          }
+          document.body.removeChild(ta);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(url).then(done, fallback);
+        } else fallback();
+      });
+
+      render();
+      load();
+    </script>
+  </body>
+</html>
